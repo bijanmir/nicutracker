@@ -3,6 +3,12 @@ import { persist } from 'zustand/middleware'
 import * as db from '../lib/supabaseData'
 import { supabase } from '../lib/supabase'
 
+// Helper to normalize date strings (handles both "2026-02-04" and "2026-02-04T00:00:00")
+const normalizeDate = (date) => {
+  if (!date) return null
+  return String(date).split('T')[0]
+}
+
 const useStore = create(
   persist(
     (set, get) => ({
@@ -20,7 +26,7 @@ const useStore = create(
       // Settings
       weightUnit: 'both', // 'metric', 'imperial', or 'both'
       
-      // UI State
+      // UI State (not persisted)
       currentPage: 'home',
       isModalOpen: false,
       modalType: null,
@@ -313,27 +319,29 @@ const useStore = create(
       
       showToast: (message, type = 'success') => {
         set({ toast: { message, type } })
-        setTimeout(() => set({ toast: null }), 3000)
+        setTimeout(() => {
+          set({ toast: null })
+        }, 3000)
       },
       
       // Data Helpers
       getEntriesForDate: (date) => {
         const state = get()
         const babyId = state.activeBabyId
-        const dateStr = typeof date === 'string' ? date : date.toISOString().split('T')[0]
+        const dateStr = normalizeDate(date) || new Date().toISOString().split('T')[0]
         
         return {
           weights: state.weights.filter(
-            (w) => w.babyId === babyId && w.date === dateStr
+            (w) => w.babyId === babyId && normalizeDate(w.date) === dateStr
           ),
           feeds: state.feeds.filter(
-            (f) => f.babyId === babyId && f.date === dateStr
+            (f) => f.babyId === babyId && normalizeDate(f.date) === dateStr
           ),
           diapers: state.diapers.filter(
-            (d) => d.babyId === babyId && d.date === dateStr
+            (d) => d.babyId === babyId && normalizeDate(d.date) === dateStr
           ),
           events: state.events.filter(
-            (e) => e.babyId === babyId && e.date === dateStr
+            (e) => e.babyId === babyId && normalizeDate(e.date) === dateStr
           ),
         }
       },
@@ -379,13 +387,13 @@ const useStore = create(
         const babyId = state.activeBabyId
         
         const todayFeeds = state.feeds.filter(
-          (f) => f.babyId === babyId && f.date === today
+          (f) => f.babyId === babyId && normalizeDate(f.date) === today
         )
         const todayDiapers = state.diapers.filter(
-          (d) => d.babyId === babyId && d.date === today
+          (d) => d.babyId === babyId && normalizeDate(d.date) === today
         )
         const todayEvents = state.events.filter(
-          (e) => e.babyId === babyId && e.date === today
+          (e) => e.babyId === babyId && normalizeDate(e.date) === today
         )
         
         return {
@@ -435,18 +443,85 @@ const useStore = create(
         }, null, 2)
       },
       
-      clearAllData: () => set({
-        babies: [],
-        activeBabyId: null,
-        weights: [],
-        feeds: [],
-        diapers: [],
-        events: [],
-        dailyVitals: [],
-      }),
+      clearAllData: async () => {
+        // Delete all data from Supabase
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          try {
+            // Delete in order due to foreign key constraints
+            await supabase.from('events').delete().eq('user_id', user.id)
+            await supabase.from('diapers').delete().eq('user_id', user.id)
+            await supabase.from('feeds').delete().eq('user_id', user.id)
+            await supabase.from('weights').delete().eq('user_id', user.id)
+            await supabase.from('babies').delete().eq('user_id', user.id)
+          } catch (error) {
+            console.error('Error clearing data from Supabase:', error)
+          }
+        }
+        
+        // Clear local state
+        set({
+          babies: [],
+          activeBabyId: null,
+          weights: [],
+          feeds: [],
+          diapers: [],
+          events: [],
+          dailyVitals: [],
+        })
+      },
+      
+      deleteAccount: async () => {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return { success: false, error: 'No user logged in' }
+        
+        try {
+          // Delete all user data first
+          await supabase.from('events').delete().eq('user_id', user.id)
+          await supabase.from('diapers').delete().eq('user_id', user.id)
+          await supabase.from('feeds').delete().eq('user_id', user.id)
+          await supabase.from('weights').delete().eq('user_id', user.id)
+          await supabase.from('babies').delete().eq('user_id', user.id)
+          
+          // Call the delete_user function to remove auth account
+          const { error } = await supabase.rpc('delete_user')
+          if (error) throw error
+          
+          // Clear local state
+          set({
+            babies: [],
+            activeBabyId: null,
+            weights: [],
+            feeds: [],
+            diapers: [],
+            events: [],
+            dailyVitals: [],
+          })
+          
+          // Sign out
+          await supabase.auth.signOut()
+          
+          return { success: true }
+        } catch (error) {
+          console.error('Error deleting account:', error)
+          return { success: false, error: error.message }
+        }
+      },
     }),
     {
       name: 'nicutrack-storage',
+      partialize: (state) => ({
+        // Only persist data, not UI state
+        babies: state.babies,
+        activeBabyId: state.activeBabyId,
+        weights: state.weights,
+        feeds: state.feeds,
+        diapers: state.diapers,
+        events: state.events,
+        dailyVitals: state.dailyVitals,
+        weightUnit: state.weightUnit,
+        // Excluded: toast, isModalOpen, modalType, editingEntry, currentPage
+      }),
     }
   )
 )

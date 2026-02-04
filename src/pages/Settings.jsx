@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import { Baby, Download, Trash2, Info, Plus, ChevronRight, Heart, Scale, LogOut, User } from 'lucide-react'
+import { Baby, Download, Trash2, Info, Plus, ChevronRight, Heart, Scale, LogOut, User, AlertTriangle } from 'lucide-react'
 import useStore from '../store/useStore'
 import useAuthStore from '../store/useAuthStore'
 import { formatWeight, babyColors, weightUnitOptions } from '../utils/helpers'
 
 export default function Settings() {
-  const { babies, exportData, clearAllData, openModal, setCurrentPage, weightUnit, setWeightUnit } = useStore()
+  const { babies, exportData, clearAllData, deleteAccount, openModal, setCurrentPage, weightUnit, setWeightUnit, showToast } = useStore()
   const { user, signOut } = useAuthStore()
   const [showConfirmClear, setShowConfirmClear] = useState(false)
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   
   const handleExport = () => {
     const data = exportData()
@@ -22,19 +24,45 @@ export default function Settings() {
     URL.revokeObjectURL(url)
   }
   
-  const handleClearData = () => {
+  const handleClearData = async () => {
     if (showConfirmClear) {
-      clearAllData()
+      setIsDeleting(true)
+      await clearAllData()
+      setIsDeleting(false)
       setShowConfirmClear(false)
-      setCurrentPage('home')
+      showToast('All data cleared', 'success')
     } else {
       setShowConfirmClear(true)
     }
   }
   
+  const handleDeleteAccount = async () => {
+    if (showConfirmDelete) {
+      setIsDeleting(true)
+      const result = await deleteAccount()
+      if (!result.success) {
+        showToast('Error deleting account', 'error')
+        setIsDeleting(false)
+        setShowConfirmDelete(false)
+      }
+      // If successful, the user will be signed out and redirected automatically
+    } else {
+      setShowConfirmDelete(true)
+    }
+  }
+  
   const handleSignOut = async () => {
     await signOut()
-    clearAllData()
+    // Just clear local state, don't delete from Supabase
+    useStore.setState({
+      babies: [],
+      activeBabyId: null,
+      weights: [],
+      feeds: [],
+      diapers: [],
+      events: [],
+      dailyVitals: [],
+    })
   }
   
   return (
@@ -177,11 +205,12 @@ export default function Settings() {
         
         <button
           onClick={handleClearData}
+          disabled={isDeleting}
           className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${
             showConfirmClear 
               ? 'bg-primary-100 hover:bg-primary-200' 
               : 'bg-cream-50 hover:bg-cream-100'
-          }`}
+          } ${isDeleting ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
             showConfirmClear ? 'bg-primary-200' : 'bg-primary-100'
@@ -190,10 +219,10 @@ export default function Settings() {
           </div>
           <div className="flex-1 text-left">
             <p className={`font-medium ${showConfirmClear ? 'text-primary-700' : 'text-gray-800'}`}>
-              {showConfirmClear ? 'Tap again to confirm' : 'Clear All Data'}
+              {isDeleting ? 'Deleting...' : showConfirmClear ? 'Tap again to confirm' : 'Clear All Data'}
             </p>
             <p className="text-sm text-gray-500">
-              {showConfirmClear ? 'This cannot be undone!' : 'Delete everything'}
+              {showConfirmClear ? 'This cannot be undone!' : 'Delete all entries but keep account'}
             </p>
           </div>
         </button>
@@ -201,6 +230,47 @@ export default function Settings() {
         {showConfirmClear && (
           <button
             onClick={() => setShowConfirmClear(false)}
+            className="w-full mt-2 py-2 text-sm text-gray-500 hover:text-gray-700"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      
+      {/* Danger Zone */}
+      <div className="card border-2 border-red-100">
+        <div className="flex items-center gap-2 mb-4">
+          <AlertTriangle size={20} className="text-red-500" />
+          <h3 className="font-semibold text-red-600">Danger Zone</h3>
+        </div>
+        
+        <button
+          onClick={handleDeleteAccount}
+          disabled={isDeleting}
+          className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${
+            showConfirmDelete 
+              ? 'bg-red-100 hover:bg-red-200' 
+              : 'bg-red-50 hover:bg-red-100'
+          } ${isDeleting ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+            showConfirmDelete ? 'bg-red-200' : 'bg-red-100'
+          }`}>
+            <Trash2 size={20} className="text-red-600" />
+          </div>
+          <div className="flex-1 text-left">
+            <p className={`font-medium ${showConfirmDelete ? 'text-red-700' : 'text-red-600'}`}>
+              {isDeleting ? 'Deleting...' : showConfirmDelete ? 'Tap again to DELETE FOREVER' : 'Delete Account'}
+            </p>
+            <p className="text-sm text-red-400">
+              {showConfirmDelete ? 'All data will be permanently deleted!' : 'Permanently delete all data and account'}
+            </p>
+          </div>
+        </button>
+        
+        {showConfirmDelete && (
+          <button
+            onClick={() => setShowConfirmDelete(false)}
             className="w-full mt-2 py-2 text-sm text-gray-500 hover:text-gray-700"
           >
             Cancel

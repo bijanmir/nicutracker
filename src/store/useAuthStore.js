@@ -6,9 +6,16 @@ const useAuthStore = create((set, get) => ({
   session: null,
   loading: true,
   error: null,
+  isDemo: false, // Demo mode flag
 
   // Initialize auth state
   initialize: async () => {
+    // Check if we're in demo mode
+    if (get().isDemo) {
+      set({ loading: false })
+      return
+    }
+    
     try {
       // Get current session
       const { data: { session }, error } = await supabase.auth.getSession()
@@ -23,15 +30,37 @@ const useAuthStore = create((set, get) => ({
 
       // Listen for auth changes
       supabase.auth.onAuthStateChange((_event, session) => {
-        set({ 
-          session, 
-          user: session?.user || null 
-        })
+        if (!get().isDemo) {
+          set({ 
+            session, 
+            user: session?.user || null 
+          })
+        }
       })
     } catch (error) {
       console.error('Auth initialization error:', error)
       set({ error: error.message, loading: false })
     }
+  },
+
+  // Enter demo mode
+  enterDemo: () => {
+    set({ 
+      isDemo: true, 
+      user: { id: 'demo-user', email: 'demo@nicutrack.app' },
+      session: null,
+      loading: false,
+      error: null,
+    })
+  },
+
+  // Exit demo mode
+  exitDemo: () => {
+    set({
+      isDemo: false,
+      user: null,
+      session: null,
+    })
   },
 
   // Sign up with email and password

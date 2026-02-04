@@ -1,4 +1,4 @@
-import { X, Scale, Utensils, Baby, AlertTriangle } from 'lucide-react'
+import { X, Scale, Utensils, Baby, AlertTriangle, ChevronLeft } from 'lucide-react'
 import { useState } from 'react'
 import useStore from '../../store/useStore'
 import WeightForm from './WeightForm'
@@ -13,12 +13,20 @@ export default function QuickAddModal() {
   
   if (!isModalOpen) return null
   
+  // Modal panel classes - bottom sheet on mobile, side panel on desktop
+  const panelClasses = `
+    absolute bg-white overflow-y-auto
+    bottom-0 left-0 right-0 rounded-t-3xl max-h-[90vh]
+    lg:top-0 lg:right-0 lg:bottom-0 lg:left-auto lg:rounded-none lg:rounded-l-3xl lg:w-[480px] lg:max-h-full
+    modal-content
+  `
+  
   // Show baby form directly if that's the modal type
   if (modalType === 'addBaby' || modalType === 'editBaby') {
     return (
       <div className="fixed inset-0 z-50">
         <div className="modal-backdrop absolute inset-0 bg-black/40" onClick={closeModal} />
-        <div className="modal-content absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[90vh] overflow-y-auto">
+        <div className={panelClasses}>
           <div className="sticky top-0 bg-white px-4 py-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="font-display font-bold text-lg">
               {modalType === 'editBaby' ? 'Edit Baby' : 'Add Your Baby'}
@@ -57,7 +65,7 @@ export default function QuickAddModal() {
     return (
       <div className="fixed inset-0 z-50">
         <div className="modal-backdrop absolute inset-0 bg-black/40" onClick={closeModal} />
-        <div className="modal-content absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[90vh] overflow-y-auto">
+        <div className={panelClasses}>
           <div className="sticky top-0 bg-white px-4 py-4 border-b border-gray-100 flex items-center justify-between">
             <h2 className="font-display font-bold text-lg">{titles[modalType]}</h2>
             <button 
@@ -106,13 +114,21 @@ export default function QuickAddModal() {
           }
         }} 
       />
-      <div className="modal-content absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[90vh] overflow-y-auto">
+      <div className={panelClasses}>
         <div className="sticky top-0 bg-white px-4 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-display font-bold text-lg">
-            {activeForm ? `Add ${activeForm.charAt(0).toUpperCase() + activeForm.slice(1)}` : 'Quick Add'}
-          </h2>
+          {activeForm ? (
+            <button 
+              onClick={handleBack}
+              className="flex items-center gap-1 text-gray-600 hover:text-gray-800"
+            >
+              <ChevronLeft size={20} />
+              <span className="font-medium">Back</span>
+            </button>
+          ) : (
+            <h2 className="font-display font-bold text-lg">Quick Add</h2>
+          )}
           <button 
-            onClick={() => activeForm ? handleBack() : closeModal()}
+            onClick={closeModal}
             className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100"
           >
             <X size={20} />
@@ -136,7 +152,12 @@ export default function QuickAddModal() {
               ))}
             </div>
           ) : (
-            <FormComponent onBack={handleBack} />
+            <>
+              <h2 className="font-display font-bold text-lg mb-4">
+                Add {activeForm.charAt(0).toUpperCase() + activeForm.slice(1)}
+              </h2>
+              <FormComponent onBack={handleBack} />
+            </>
           )}
         </div>
       </div>

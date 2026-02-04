@@ -105,10 +105,10 @@ function App() {
       </div>
       
       {/* Main Content Area */}
-      <main className="px-4 pt-4 pb-24 lg:pb-8 lg:pl-80 lg:pr-8 lg:pt-8">
-        {/* Desktop Header */}
-        <div className="hidden lg:block mb-8">
-          <div className="max-w-4xl">
+      <main className="px-4 pt-4 pb-24 lg:pb-8 lg:pl-80 lg:pt-8">
+        <div className="mx-auto lg:mx-0">
+          {/* Desktop Header */}
+          <div className="hidden lg:block mb-8">
             <h1 className="font-display font-bold text-3xl text-gray-800 mb-1">
               {currentPage === 'home' && 'Dashboard'}
               {currentPage === 'history' && 'History'}
@@ -122,9 +122,7 @@ function App() {
               {currentPage === 'settings' && 'Manage your preferences'}
             </p>
           </div>
-        </div>
-        
-        <div className="max-w-4xl lg:mx-0">
+          
           <PageComponent />
         </div>
       </main>
